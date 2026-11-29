@@ -71,7 +71,11 @@ const staffArchivePath = '/api/v1/staff/characters/archives';
 const missing = { 404: failureResponse('not_found') };
 const staffErrors = {
   ...commonErrors,
-  403: multipleFailures('player_link_required', 'reopening_forbidden'),
+  403: multipleFailures(
+    'player_link_required',
+    'recette_forbidden',
+    'reopening_forbidden',
+  ),
 };
 const ownerHistory = createRoute({
   ...read,

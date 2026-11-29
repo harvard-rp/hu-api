@@ -8,6 +8,9 @@ create function pg_temp.review_id(prefix text, n integer) returns uuid language 
 $$;
 insert into auth.users (id, is_anonymous)
 select pg_temp.review_id('aa', n), n = 5 from generate_series(1, 5) n;
+update recette.configuration set mode = 'staff';
+insert into recette.allowed_users (user_id) select id from auth.users where id::text like 'aa090000%';
+
 insert into auth.sessions (id, user_id)
 select pg_temp.review_id('bb', n), pg_temp.review_id('aa', n) from generate_series(1, 5) n;
 insert into private.players (id, auth_user_id, discord_id)

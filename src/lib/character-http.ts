@@ -26,6 +26,11 @@ const failures = {
     'PLAYER_LINK_REQUIRED',
     'A linked player account is required.',
   ],
+  recette_forbidden: [
+    403,
+    'CHARACTER_RECETTE_FORBIDDEN',
+    'This account is not authorized for the character test environment.',
+  ],
   not_found: [404, 'CHARACTER_NOT_FOUND', 'Character not found.'],
   forbidden: [
     403,
@@ -151,7 +156,7 @@ export const multipleFailures = (...reasons: (keyof typeof failures)[]) => ({
 export const commonErrors = {
   400: failureResponse('invalid_request'),
   401: unauthenticatedResponse,
-  403: failureResponse('player_link_required'),
+  403: multipleFailures('player_link_required', 'recette_forbidden'),
   503: failureResponse('unavailable'),
   500: { ...internalErrorResponse, headers },
 };

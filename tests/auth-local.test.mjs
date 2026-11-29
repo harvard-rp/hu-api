@@ -206,6 +206,8 @@ beforeAll(async () => {
         '{"capabilities":["characters.review","boosts.manage"],"role":"service_role"}', now(), now())`,
       )
       .join(', ')};
+    update recette.configuration set mode = 'staff';
+    insert into recette.allowed_users (user_id) values ${[actor, teacher, unlinked, newcomer].map(({ authId }) => `('${authId}')`).join(', ')};
     insert into private.players (id, discord_id, auth_user_id) values
       ('${actor.playerId}', '${actor.discordId}', '${actor.authId}'),
       ('${teacher.playerId}', '${teacher.discordId}', '${teacher.authId}');
@@ -258,10 +260,57 @@ afterAll(() => {
       delete from private.players where id in ('${actor.playerId}', '${teacher.playerId}');
       delete from private.players where auth_user_id = '${newcomer.authId}';
       delete from auth.users where id in ('${actor.authId}', '${teacher.authId}', '${unlinked.authId}', '${newcomer.authId}');
+      update recette.configuration set mode = 'closed';
       commit;
     `);
   } finally {
     vi.restoreAllMocks();
+  }
+});
+
+it('enforces closed, read-only and nominative recette modes through HTTP and PostgREST', async () => {
+  const create = () =>
+    api('/api/v1/characters', teacherToken, 'POST', { kind: 'citizen' });
+  const targets = [
+    ['player_characters', { operation: 'create', fields: { kind: 'citizen' } }],
+    ['player_characters', { operation: 'edit' }],
+    ['player_characters', { operation: 'submit' }],
+    ['staff_character_reviews', { operation: 'decide' }],
+    ['character_reopening', { operation: 'request' }],
+    ['character_reopening', { operation: 'resolve' }],
+  ];
+  try {
+    for (const mode of ['closed', 'read_only']) {
+      sql(`update recette.configuration set mode = '${mode}';`);
+      expect((await create()).status).toBe(503);
+      for (const [routine, args] of targets) {
+        const response = await directCharacterRpc(routine, teacherToken, args);
+        expect(await response.json()).toEqual({ status: 'unavailable' });
+      }
+      expect((await api('/api/v1/me', teacherToken)).status).toBe(200);
+      expect((await api('/api/v1/characters', teacherToken)).status).toBe(
+        mode === 'closed' ? 503 : 200,
+      );
+    }
+    sql("update recette.configuration set mode = 'staff';");
+    const revokedWhileWaiting = await whileBlocked(
+      'do $$begin perform pg_advisory_xact_lock(982721, 901); end$$',
+      create,
+      `delete from recette.allowed_users where user_id = '${teacher.authId}'`,
+    );
+    expect(revokedWhileWaiting.status).toBe(403);
+    expect((await api('/api/v1/characters', teacherToken)).status).toBe(403);
+    expect((await create()).status).toBe(403);
+    expect(
+      await (
+        await directCharacters(teacherToken, { operation: 'list' })
+      ).json(),
+    ).toEqual({ status: 'recette_forbidden' });
+    expect((await api('/api/v1/me', teacherToken)).status).toBe(200);
+    expect((await api('/api/v1/characters', actorToken)).status).toBe(200);
+  } finally {
+    sql(`update recette.configuration set mode = 'staff';
+      insert into recette.allowed_users (user_id) values ('${teacher.authId}') on conflict do nothing;`);
   }
 });
 

@@ -16,6 +16,7 @@ import { bootstrapRoute, postBootstrap } from './routes/bootstrap';
 import { registerCharacterReopeningRoutes } from './routes/character-reopening';
 import { registerCharacterReviewRoutes } from './routes/character-reviews';
 import { registerCharacterRoutes } from './routes/characters';
+import { registerBoostRoutes } from './routes/boosts';
 import { healthRoute } from './routes/health';
 import { getMe, meRoute } from './routes/me';
 import { registerNotificationRoutes } from './routes/notifications';
@@ -74,6 +75,7 @@ export function createApp() {
   registerCharacterRoutes(app);
   registerCharacterReviewRoutes(app);
   registerNotificationRoutes(app);
+  registerBoostRoutes(app);
 
   return app;
 }

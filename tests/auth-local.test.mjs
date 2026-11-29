@@ -1406,3 +1406,130 @@ it('commits only one concurrent staff decision across HTTP and direct PostgREST'
     );
   }
 }, 15000);
+
+it('serializes boost confirmations, preserves sheets and scopes the staff API', async () => {
+  actorToken = await signIn(actor);
+  const path = `/api/v1/staff/boosts/${teacher.playerId}`;
+  expect((await api(path, teacherToken)).status).toBe(403);
+  const forbidden = await api(path, actorToken);
+  expect(forbidden.status).toBe(403);
+  expect((await forbidden.json()).error.code).toBe(
+    'BOOST_MANAGEMENT_FORBIDDEN',
+  );
+  sql(`insert into private.staff_capabilities(staff_actor_id,capability)
+    values ('${actor.playerId}','boosts.manage');`);
+  try {
+    const found = await api(
+      '/api/v1/staff/boosts?q=' + teacher.discordId,
+      actorToken,
+    );
+    expect(await found.json()).toEqual([
+      { playerId: teacher.playerId, discordId: teacher.discordId },
+    ]);
+    const baseline = await (await api(path, actorToken)).json();
+    expect(baseline.total).toBe(5 + baseline.confirmed);
+    expect(baseline.observation).toBeNull();
+    sql(`insert into private.boost_observations (player_id,status,observed_at)
+      values ('${teacher.playerId}','boosting',now()-interval '1 hour');`);
+    const stale = await (await api(path, actorToken)).json();
+    expect(stale.observation).toMatchObject({
+      status: 'boosting',
+      stale: true,
+    });
+    expect(stale.total).toBe(baseline.total);
+    const concurrent = await Promise.all(
+      [baseline.confirmed + 1, baseline.confirmed + 2].map((confirmed) =>
+        api(path, actorToken, 'POST', {
+          revision: baseline.revision,
+          confirmed,
+          reason: 'Concurrent fixture confirmation',
+        }),
+      ),
+    );
+    expect(concurrent.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+    const won = await concurrent
+      .find((response) => response.status === 200)
+      .json();
+    expect(BigInt(won.revision)).toBeGreaterThan(BigInt(baseline.revision));
+    expect(won.history[0]).toMatchObject({
+      previous: baseline.confirmed,
+      confirmed: won.confirmed,
+      actorId: actor.playerId,
+    });
+
+    while (
+      (await (await api('/api/v1/characters/capacity', teacherToken)).json())
+        .used <= 5
+    )
+      expect(
+        (await api(charactersPath, teacherToken, 'POST', { kind: 'citizen' }))
+          .status,
+      ).toBe(201);
+    const count = sql(
+      `select count(*) from private.characters where player_id='${teacher.playerId}'`,
+    );
+    const loss = await api(path, actorToken, 'POST', {
+      revision: won.revision,
+      confirmed: 0,
+      reason: 'Fixture boosts ended',
+    });
+    expect(loss.status).toBe(200);
+    const reduced = await loss.json();
+    expect(reduced).toMatchObject({
+      confirmed: 0,
+      total: 5,
+      available: 0,
+      over: expect.any(Number),
+    });
+    expect(reduced.over).toBeGreaterThan(0);
+    expect(reduced.history[0].previous).toBe(won.confirmed);
+    expect(
+      sql(
+        `select count(*) from private.characters where player_id='${teacher.playerId}'`,
+      ),
+    ).toBe(count);
+    expect(
+      (await api(charactersPath, teacherToken, 'POST', { kind: 'citizen' }))
+        .status,
+    ).toBe(409);
+
+    const regained = await api(path, actorToken, 'POST', {
+      revision: reduced.revision,
+      confirmed: 4,
+      reason: 'Fixture new confirmation',
+    });
+    expect(regained.status).toBe(200);
+    expect((await regained.json()).total).toBe(9);
+    expect(
+      sql(
+        `select count(*) from private.characters where player_id='${teacher.playerId}'`,
+      ),
+    ).toBe(count);
+
+    const rejectedCreate = await whileBlocked(
+      `do $$ begin perform private.lock_character_capacity('${teacher.playerId}'); end $$`,
+      () => api(charactersPath, teacherToken, 'POST', { kind: 'citizen' }),
+      `insert into private.boost_confirmations(player_id, confirmed_active_boosts, confirmed_by, reason)
+        values ('${teacher.playerId}', 0, '${actor.playerId}', 'Fixture reduction while creation waits')`,
+    );
+    expect(rejectedCreate.status).toBe(409);
+
+    sql("update recette.configuration set mode='read_only';");
+    expect((await api(path, actorToken)).status).toBe(200);
+    expect(
+      (
+        await api(path, actorToken, 'POST', {
+          revision: reduced.revision,
+          confirmed: 0,
+          reason: 'Read only',
+        })
+      ).status,
+    ).toBe(503);
+  } finally {
+    sql(`update recette.configuration set mode='staff';
+      delete from private.staff_capabilities where staff_actor_id='${actor.playerId}' and capability='boosts.manage';`);
+  }
+  expect((await api(path, actorToken)).status).toBe(403);
+}, 16000);

@@ -1,0 +1,32 @@
+begin;
+set local search_path=public,extensions;
+select plan(12);
+insert into auth.users(id,is_anonymous) values ('09800000-0000-4000-8000-000000000001',false);
+insert into recette.allowed_users values ('09800000-0000-4000-8000-000000000001');
+insert into private.players(id,auth_user_id,discord_id) values
+ ('09800000-0000-4000-8000-000000000002','09800000-0000-4000-8000-000000000001','990000000000000101'),
+ ('09800000-0000-4000-8000-000000000003',null,'990000000000000102');
+grant hu_boost_consumer to postgres with inherit false,set true;
+grant usage on schema extensions to hu_boost_consumer;
+select ok(not has_schema_privilege('hu_boost_consumer','notification_dispatch','USAGE'),'observer cannot claim notifications');
+select ok(not has_schema_privilege('hu_boost_consumer','role_sync','USAGE'),'observer cannot sync roles');
+select ok(not has_table_privilege('hu_boost_consumer','private.boost_confirmations','INSERT'),'observer cannot confirm boosts');
+select ok(not has_table_privilege('hu_boost_staff','private.boost_confirmations','UPDATE'),'staff history has no update grant');
+set local role hu_boost_consumer;
+select is((select count(*) from boost_management.candidates(null)),0::bigint,'closed recette has no observation targets');
+reset role;
+update recette.configuration set mode='staff';
+set local role hu_boost_consumer;
+select is((select count(*) from boost_management.candidates(null)),1::bigint,'only admitted linked player is observable');
+select ok(boost_management.observe('09800000-0000-4000-8000-000000000002','990000000000000101','boosting',now()),'observer records status');
+select ok(not boost_management.observe('09800000-0000-4000-8000-000000000002','990000000000000101','not_boosting',now()-interval '1 minute'),'older observation cannot overwrite');
+select ok(not boost_management.observe('09800000-0000-4000-8000-000000000002','990000000000000102','absent',now()+interval '1 second'),'cannot write against another Discord identity');
+reset role;
+select is((select allowed_slots from private.player_slot_capacity where player_id='09800000-0000-4000-8000-000000000002'),5::bigint,'observation confers no capacity');
+delete from recette.allowed_users where user_id='09800000-0000-4000-8000-000000000001';
+set local role hu_boost_consumer;
+select is((select count(*) from boost_management.candidates(null)),0::bigint,'revoked admission removes candidate');
+select ok(not boost_management.observe('09800000-0000-4000-8000-000000000002','990000000000000101','absent',now()+interval '1 second'),'revocation stops an already paged observation');
+reset role;
+select * from finish();
+rollback;

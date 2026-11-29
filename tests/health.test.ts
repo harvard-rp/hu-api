@@ -88,6 +88,8 @@ describe('hu-api', () => {
       '/api/v1/notifications',
       '/api/v1/notifications/unread-count',
       '/api/v1/notifications/{notificationId}/read',
+      '/api/v1/staff/boosts',
+      '/api/v1/staff/boosts/{playerId}',
       '/api/v1/staff/characters',
       '/api/v1/staff/characters/archives',
       '/api/v1/staff/characters/{characterId}',

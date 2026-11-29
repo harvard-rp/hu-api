@@ -665,6 +665,56 @@ it('writes and submits an owned sheet through real Auth and PostgREST', async ()
   });
 });
 
+it('uses the real inbox RPC for pagination, unread counts and owned read receipts', async () => {
+  const inbox = '/api/v1/notifications';
+  const first = await api(`${inbox}?limit=1`, actorToken);
+  expect(first.status).toBe(200);
+  expect(first.headers.get('Cache-Control')).toBe('no-store');
+  const {
+    items: [notification],
+  } = await first.json();
+  expect(notification).toMatchObject({
+    kind: 'character_submitted',
+    houseId: null,
+    readAt: null,
+  });
+
+  const readPath = `${inbox}/${notification.id}/read`;
+  expect((await api(readPath, teacherToken, 'PATCH')).status).toBe(404);
+  expect(
+    (await api(`${inbox}?before=${notification.id}`, teacherToken)).status,
+  ).toBe(400);
+  const foreign = await directCharacterRpc(
+    'player_notifications',
+    teacherToken,
+    {
+      operation: 'mark_read',
+      notification_id: notification.id,
+    },
+  );
+  expect(await foreign.json()).toEqual({ status: 'notification_not_found' });
+
+  const count = async () =>
+    (await (await api(`${inbox}/unread-count`, actorToken)).json()).unreadCount;
+  const before = await count();
+  expect(before).toBeGreaterThan(0);
+  const responses = await Promise.all([
+    api(readPath, actorToken, 'PATCH'),
+    api(readPath, actorToken, 'PATCH'),
+  ]);
+  expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+  const receipts = await Promise.all(
+    responses.map((response) => response.json()),
+  );
+  expect(receipts[0]).toEqual({
+    id: notification.id,
+    readAt: expect.any(String),
+  });
+  expect(receipts[1]).toEqual(receipts[0]);
+  expect(await count()).toBe(before - 1);
+  expect((await api(inbox)).status).toBe(401);
+});
+
 it('keeps catalogs and direct character access scoped to eligible sessions', async () => {
   const clubs = await api('/api/v1/catalogs/clubs', actorToken);
   expect(clubs.status).toBe(200);
@@ -849,6 +899,18 @@ it('checks live reviewer authority and isolates direct review history', async ()
       },
     });
     expect(recorded.revision).not.toBe(draft.revision);
+    const inbox = await (
+      await api('/api/v1/notifications', teacherToken)
+    ).json();
+    expect(
+      inbox.items.filter((entry) => entry.characterId === ownerFixture),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'character_approved',
+        houseId: house.id,
+      }),
+    ]);
+    expect(JSON.stringify(inbox)).not.toContain(approve.comment);
 
     const ownHistory = await api(ownerReviewPath(ownerFixture), teacherToken);
     expect(ownHistory.status).toBe(200);
@@ -1201,6 +1263,37 @@ it('archives the third refusal and serializes a staff reopening against the last
   sql(`delete from private.staff_capabilities where staff_actor_id = '${actor.playerId}'
     and capability = 'characters.reopen';`);
   expect((await api(staffArchives, actorToken)).status).toBe(403);
+  const events = await (
+    await api('/api/v1/notifications?limit=50', teacherToken)
+  ).json();
+  expect(
+    events.items
+      .filter((item) => item.characterId === sheet.id)
+      .map((item) => item.kind)
+      .sort(),
+  ).toEqual(
+    [
+      'character_archived',
+      'character_archived',
+      'character_changes_requested',
+      'character_rejected',
+      'character_rejected',
+      'character_rejected',
+      'character_rejected',
+      'character_reopening_accepted',
+      'character_reopening_declined',
+      'character_reopening_requested',
+      'character_reopening_requested',
+      'character_submitted',
+      'character_submitted',
+      'character_submitted',
+      'character_submitted',
+      'character_submitted',
+    ].sort(),
+  );
+  expect(JSON.stringify(events)).not.toMatch(
+    /Document inaccessible|Fixture feedback|Fictional justification|docs\.google\.com/,
+  );
 }, 30000);
 
 it('rejects a new House assignment when deactivation commits during the shared-lock wait', async () => {

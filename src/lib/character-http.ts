@@ -32,6 +32,16 @@ const failures = {
     'This account is not authorized for the character test environment.',
   ],
   not_found: [404, 'CHARACTER_NOT_FOUND', 'Character not found.'],
+  notification_not_found: [
+    404,
+    'NOTIFICATION_NOT_FOUND',
+    'Notification not found.',
+  ],
+  invalid_notification_request: [
+    400,
+    'INVALID_NOTIFICATION_REQUEST',
+    'Check the path and query parameters.',
+  ],
   forbidden: [
     403,
     'CHARACTER_REVIEW_FORBIDDEN',

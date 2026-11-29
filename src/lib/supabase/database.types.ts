@@ -65,6 +65,52 @@ export type Database = {
           },
         ];
       };
+      character_events: {
+        Row: {
+          character_id: string;
+          created_at: string;
+          house_id: string | null;
+          id: string;
+          kind: string;
+          player_id: string;
+          source_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          character_id: string;
+          created_at?: string;
+          house_id?: string | null;
+          id: string;
+          kind: string;
+          player_id: string;
+          source_id: string;
+        };
+        Update: {
+          character_id?: string;
+          created_at?: string;
+          house_id?: string | null;
+          id?: string;
+          kind?: string;
+          player_id?: string;
+          source_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'character_events_player_id_fkey';
+            columns: ['player_id'];
+            isOneToOne: false;
+            referencedRelation: 'player_slot_capacity';
+            referencedColumns: ['player_id'];
+          },
+          {
+            foreignKeyName: 'character_events_player_id_fkey';
+            columns: ['player_id'];
+            isOneToOne: false;
+            referencedRelation: 'players';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       character_reopen_requests: {
         Row: {
           archive_decision:
@@ -408,6 +454,89 @@ export type Database = {
           },
         ];
       };
+      discord_notification_delivery: {
+        Row: {
+          attempts: number;
+          available_at: string;
+          delivered_at: string | null;
+          event_id: string;
+          failed_at: string | null;
+          last_outcome: string | null;
+          lease_token: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          available_at?: string;
+          delivered_at?: string | null;
+          event_id: string;
+          failed_at?: string | null;
+          last_outcome?: string | null;
+          lease_token?: string | null;
+        };
+        Update: {
+          attempts?: number;
+          available_at?: string;
+          delivered_at?: string | null;
+          event_id?: string;
+          failed_at?: string | null;
+          last_outcome?: string | null;
+          lease_token?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'discord_notification_delivery_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: true;
+            referencedRelation: 'character_events';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      player_notifications: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          read_at: string | null;
+          recipient_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          event_id: string;
+          read_at?: string | null;
+          recipient_id: string;
+        };
+        Update: {
+          created_at?: string;
+          event_id?: string;
+          read_at?: string | null;
+          recipient_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'player_notifications_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: true;
+            referencedRelation: 'character_events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'player_notifications_recipient_id_fkey';
+            columns: ['recipient_id'];
+            isOneToOne: false;
+            referencedRelation: 'player_slot_capacity';
+            referencedColumns: ['player_id'];
+          },
+          {
+            foreignKeyName: 'player_notifications_recipient_id_fkey';
+            columns: ['recipient_id'];
+            isOneToOne: false;
+            referencedRelation: 'players';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       players: {
         Row: {
           auth_user_id: string | null;
@@ -677,6 +806,15 @@ export type Database = {
           fields?: Json;
           operation: string;
           target_id?: string;
+        };
+        Returns: Json;
+      };
+      player_notifications: {
+        Args: {
+          before_id?: string;
+          notification_id?: string;
+          operation: string;
+          page_size?: number;
         };
         Returns: Json;
       };

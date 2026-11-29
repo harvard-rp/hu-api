@@ -48,6 +48,10 @@ export const authenticatedBrowserCors = createBrowserCors(
   'Authorization',
 );
 export const bootstrapBrowserCors = createBrowserCors('POST', 'Authorization');
+export const notificationWriteBrowserCors = createBrowserCors(
+  'PATCH',
+  'Authorization',
+);
 export const characterBrowserCors = createBrowserCors(
   'GET, POST, PATCH',
   'Authorization, Content-Type',

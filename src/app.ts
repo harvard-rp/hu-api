@@ -18,6 +18,7 @@ import { registerCharacterReviewRoutes } from './routes/character-reviews';
 import { registerCharacterRoutes } from './routes/characters';
 import { healthRoute } from './routes/health';
 import { getMe, meRoute } from './routes/me';
+import { registerNotificationRoutes } from './routes/notifications';
 import { openApiConfig, openApiRoute } from './routes/openapi';
 
 export function createApp() {
@@ -72,6 +73,7 @@ export function createApp() {
   registerCharacterReopeningRoutes(app);
   registerCharacterRoutes(app);
   registerCharacterReviewRoutes(app);
+  registerNotificationRoutes(app);
 
   return app;
 }

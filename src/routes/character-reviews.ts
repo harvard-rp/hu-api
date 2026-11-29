@@ -88,7 +88,11 @@ const detailPath = '/api/v1/staff/characters/{characterId}';
 const reviewsPath = '/api/v1/staff/characters/{characterId}/reviews';
 const staffErrors = {
   ...commonErrors,
-  403: multipleFailures('player_link_required', 'forbidden'),
+  403: multipleFailures(
+    'player_link_required',
+    'recette_forbidden',
+    'forbidden',
+  ),
 };
 const missing = { 404: failureResponse('not_found') };
 const queueRoute = createRoute({

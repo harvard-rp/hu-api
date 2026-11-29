@@ -9,6 +9,9 @@ insert into auth.users (id, is_anonymous, banned_until) values
   ('a9000000-0000-4000-8000-000000000003', false, null),
   ('a9000000-0000-4000-8000-000000000004', true, null),
   ('a9000000-0000-4000-8000-000000000005', false, now() + interval '1 day');
+update recette.configuration set mode = 'staff';
+insert into recette.allowed_users (user_id) select id from auth.users where id::text like 'a900%';
+
 insert into auth.sessions (id, user_id)
 select replace(id::text, 'a900', 'b900')::uuid, id from auth.users where id::text like 'a900%';
 

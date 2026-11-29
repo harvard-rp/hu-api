@@ -38,6 +38,9 @@ select is(character_lifecycle.editorial_lines(U&'\00A0\2007\FEFF'), 0, 'Unicode-
 select is(character_lifecycle.editorial_lines(repeat('Long text ', 300)), 1, 'visual wrapping does not add lines');
 
 insert into auth.users (id, is_anonymous) values ('009f0000-0000-4000-8000-000000000001', false);
+update recette.configuration set mode = 'staff';
+insert into recette.allowed_users (user_id) select id from auth.users where id = '009f0000-0000-4000-8000-000000000001';
+
 insert into auth.sessions (id, user_id) values
   ('009f0000-0000-4000-8000-000000000002', '009f0000-0000-4000-8000-000000000001');
 insert into private.players (id, auth_user_id, discord_id)

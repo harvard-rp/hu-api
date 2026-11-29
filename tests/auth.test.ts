@@ -51,7 +51,13 @@ function mockFetch(auth: Response, data = Response.json(context())) {
     const target = new URL(String(input));
     if (target.origin !== origin) throw new Error('Unexpected network target');
     if (target.pathname === '/auth/v1/user') return auth;
-    if (target.pathname === '/rest/v1/rpc/current_player_context') return data;
+    if (
+      [
+        '/rest/v1/rpc/current_player_context',
+        '/rest/v1/rpc/player_notifications',
+      ].includes(target.pathname)
+    )
+      return data;
     throw new Error('Unexpected network path');
   });
   vi.stubGlobal('fetch', transport);
@@ -485,5 +491,104 @@ describe('POST /api/v1/auth/bootstrap with simulated dependencies', () => {
         false,
       );
     }
+  });
+});
+
+describe('notification routes with simulated Auth and Data API responses', () => {
+  const notificationId = '80400000-0000-4000-8000-000000000001';
+  const inbox = '/api/v1/notifications';
+
+  function request(path: string, method = 'GET') {
+    return createApp().request(
+      path,
+      { method, headers: { Authorization: `Bearer ${jwt()}` } },
+      bindings,
+    );
+  }
+
+  it('passes only validated pagination arguments to the authenticated RPC', async () => {
+    const transport = mockFetch(
+      Response.json({
+        id: userId,
+        aud: 'authenticated',
+        is_anonymous: false,
+      }),
+      Response.json({ status: 'ok', data: { items: [], nextCursor: null } }),
+    );
+    const response = await request(
+      `${inbox}?limit=12&before=${notificationId}`,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ items: [], nextCursor: null });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const [rpcUrl, rpcInit] = transport.mock.calls.at(-1) ?? [];
+    expect(String(rpcUrl)).toBe(`${origin}/rest/v1/rpc/player_notifications`);
+    expect(rpcInit?.body).toBe(
+      JSON.stringify({
+        operation: 'list',
+        page_size: 12,
+        before_id: notificationId,
+      }),
+    );
+  });
+
+  it.each(['?limit=51', '?limit=1e1', '?playerId=other', '?before=invalid'])(
+    'rejects invalid query %s before the inbox RPC',
+    async (query) => {
+      const transport = mockFetch(
+        Response.json({
+          id: userId,
+          aud: 'authenticated',
+          is_anonymous: false,
+        }),
+      );
+      const response = await request(inbox + query);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: 'INVALID_NOTIFICATION_REQUEST',
+          requestId: response.headers.get('X-Request-Id'),
+        },
+      });
+      expect(transport).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not expose unexpected fields from a malformed dependency response', async () => {
+    mockFetch(
+      Response.json({
+        id: userId,
+        aud: 'authenticated',
+        is_anonymous: false,
+      }),
+      Response.json({
+        status: 'ok',
+        data: { unreadCount: 1, comment: 'Private fixture comment' },
+      }),
+    );
+    const response = await request(`${inbox}/unread-count`);
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain('Private fixture comment');
+  });
+
+  it('publishes only PATCH and Authorization in read-receipt preflight', async () => {
+    const response = await createApp().request(
+      `${inbox}/${notificationId}/read`,
+      {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://campus.example',
+          'Access-Control-Request-Method': 'PATCH',
+          'Access-Control-Request-Headers': 'Authorization',
+        },
+      },
+      bindings,
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get('Access-Control-Allow-Methods')).toBe('PATCH');
+    expect(response.headers.get('Access-Control-Allow-Headers')).toBe(
+      'Authorization',
+    );
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
 });

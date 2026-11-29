@@ -65,6 +65,7 @@ Every response carries a server-generated `X-Request-Id`. Unregistered routes re
 ```
 
 The [player character and catalog API](docs/CHARACTERS.md) documents the HU-009A routes. [Character reviews](docs/CHARACTER_REVIEWS.md) covers the HU-009B staff queue, decisions and owner history.
+[Character notifications](docs/NOTIFICATIONS.md) covers the inbox, transactional outbox and future Discord consumer.
 
 ## Environment
 

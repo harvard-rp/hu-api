@@ -12,3 +12,9 @@ Migration `20261129150000_role_sync.sql` creates a non-exposed schema. `hu_role_
 Keys are `rp:student`, `rp:teacher`, `rp:staff_member`, `rp:citizen` and `house:<catalog-slug>`. Unrecognized keys block reconciliation for the player so a client cannot remove roles using an incomplete mapping. The reader does not see narratives, contact details, Auth sessions, reviewer data or staff capabilities. It grants no Data API access and has no write contract. The notification schema and technical login remain independent.
 
 Use the SQL test suite and the bot's TLS integration suite against a disposable local database. The bot integration consumes this projection with the actual restricted login and simulates Discord requests.
+
+## Recette enrolment
+
+During recette, a player must be linked to a Supabase Auth account in both `recette.allowed_users` and the separate operator-maintained `recette.role_sync_participants` table. The latter starts empty. Only `staff` mode permits reconciliation. Closed and read-only modes return no candidates, including on the final lookup of a previously paged candidate. The result for an out-of-scope player is no row. An enrolled player with no eligible character still returns an empty role set.
+
+Revoking admission deletes the corresponding enrolment. Readmission alone does not resume synchronization. Removing an enrolment stops future changes and leaves Discord roles as they stand. Reconcile a single explicitly authorized test account first. The database check and the external Discord request are separate operations, so a request already in flight may finish after revocation.

@@ -94,6 +94,9 @@ describe('hu-api', () => {
       '/api/v1/staff/characters/{characterId}/archive',
       '/api/v1/staff/characters/{characterId}/reopening-requests',
       '/api/v1/staff/characters/{characterId}/reviews',
+      '/api/v2/notifications',
+      '/api/v2/notifications/unread-count',
+      '/api/v2/notifications/{notificationId}/read',
       '/health',
       '/openapi.json',
     ]);

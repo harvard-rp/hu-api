@@ -461,6 +461,7 @@ export type Database = {
           delivered_at: string | null;
           event_id: string;
           failed_at: string | null;
+          id: string;
           last_outcome: string | null;
           lease_token: string | null;
         };
@@ -471,6 +472,7 @@ export type Database = {
           delivered_at?: string | null;
           event_id: string;
           failed_at?: string | null;
+          id: string;
           last_outcome?: string | null;
           lease_token?: string | null;
         };
@@ -480,6 +482,7 @@ export type Database = {
           delivered_at?: string | null;
           event_id?: string;
           failed_at?: string | null;
+          id?: string;
           last_outcome?: string | null;
           lease_token?: string | null;
         };
@@ -487,29 +490,42 @@ export type Database = {
           {
             foreignKeyName: 'discord_notification_delivery_event_id_fkey';
             columns: ['event_id'];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: 'character_events';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'discord_notification_delivery_id_event_id_fkey';
+            columns: ['id', 'event_id'];
+            isOneToOne: false;
+            referencedRelation: 'player_notifications';
+            referencedColumns: ['id', 'event_id'];
           },
         ];
       };
       player_notifications: {
         Row: {
+          audience: string;
           created_at: string;
           event_id: string;
+          id: string;
           read_at: string | null;
           recipient_id: string;
         };
         ComputedFields: never;
         Insert: {
+          audience?: string;
           created_at?: string;
           event_id: string;
+          id: string;
           read_at?: string | null;
           recipient_id: string;
         };
         Update: {
+          audience?: string;
           created_at?: string;
           event_id?: string;
+          id?: string;
           read_at?: string | null;
           recipient_id?: string;
         };
@@ -517,7 +533,7 @@ export type Database = {
           {
             foreignKeyName: 'player_notifications_event_id_fkey';
             columns: ['event_id'];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: 'character_events';
             referencedColumns: ['id'];
           },

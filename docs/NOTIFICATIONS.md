@@ -58,3 +58,13 @@ No bot job, Discord call or new hosted service is installed by this change.
 ## Verification
 
 From the repository root, use the existing `pnpm supabase:start`, `pnpm supabase:reset`, `pnpm test:integration`, `pnpm test:auth:local` and `pnpm test:concurrency` commands against a disposable local stack. The SQL notification suite exercises rollback, pagination, permissions and leasing. The Auth suite issues real local JWTs and uses actual character operations and PostgREST. The regular unit suite stubs the upstream transport for HTTP validation and error handling. Discord delivery completion is simulated in PostgreSQL tests.
+
+## Recipient identities and staff alerts
+
+The 20261129140000 migration keeps each existing owner notification ID equal to its event ID. Existing read receipts, attempts, backoff, active leases and completed states retain their values. It does not backfill staff alerts. Each new staff recipient gets a separate notification and delivery UUID. The uniqueness key is the event and recipient. A staff UUID is also the Discord nonce source and the lease acknowledgment target.
+
+On submission and resubmission, the transaction fans out to admitted recipients with `characters.review`. A reopening request fans out to admitted recipients with `characters.reopen`. Both exclude the sheet owner. RLS and the delivery claim check the relevant current capability independently. The inbox checks session and admission, and Discord claims check staff mode and admission. Revoked alerts remain stored and are hidden and unclaimable while access is missing. Granting the capability again can make an existing alert eligible. An already claimed lease can still complete.
+
+The three `/api/v2/notifications` routes mirror v1, with `audience` added to each list item. Values are `player`, `staff_review` and `staff_reopen`. Unread counts and read receipts use the same authorized scope as the respective list. The v1 routes keep their owner-only response and cursor contract. An invalid or hidden cursor remains indistinguishable from one belonging to another user.
+
+`notification_dispatch.claim_discord_v2(batch_size)` returns `delivery_id`, `discord_id`, `lease_token`, `attempt`, `lease_expires_at`, `kind`, `character_id`, `event_created_at` and `audience`. The current consumer continues to use `finish_discord`, passing the recipient-specific delivery UUID. The original claim RPC continues to return owner jobs and legacy IDs. Use delivery UUIDs in canary filters or incident queries. Filtering by event UUID can include several staff recipients.

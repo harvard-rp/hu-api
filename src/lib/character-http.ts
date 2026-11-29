@@ -15,6 +15,12 @@ import { cacheControlHeader, unauthenticatedResponse } from './player-context';
 import { createSupabaseClient, runSupabaseQuery } from './supabase/client';
 
 const failures = {
+  boost_forbidden: [
+    403,
+    'BOOST_MANAGEMENT_FORBIDDEN',
+    'Boost management access is required.',
+  ],
+  boost_player_not_found: [404, 'BOOST_PLAYER_NOT_FOUND', 'Player not found.'],
   invalid_request: [
     400,
     'INVALID_CHARACTER_REQUEST',

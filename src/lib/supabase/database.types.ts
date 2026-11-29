@@ -65,6 +65,40 @@ export type Database = {
           },
         ];
       };
+      boost_observations: {
+        Row: {
+          observed_at: string;
+          player_id: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          observed_at: string;
+          player_id: string;
+          status: string;
+        };
+        Update: {
+          observed_at?: string;
+          player_id?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'boost_observations_player_id_fkey';
+            columns: ['player_id'];
+            isOneToOne: true;
+            referencedRelation: 'player_slot_capacity';
+            referencedColumns: ['player_id'];
+          },
+          {
+            foreignKeyName: 'boost_observations_player_id_fkey';
+            columns: ['player_id'];
+            isOneToOne: true;
+            referencedRelation: 'players';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       character_events: {
         Row: {
           character_id: string;
@@ -831,6 +865,19 @@ export type Database = {
           notification_id?: string;
           operation: string;
           page_size?: number;
+        };
+        Returns: Json;
+      };
+      staff_boosts: {
+        Args: {
+          after_player?: string;
+          before_revision?: string;
+          boost_count?: number;
+          expected_revision?: string;
+          motivation?: string;
+          operation: string;
+          search?: string;
+          target?: string;
         };
         Returns: Json;
       };

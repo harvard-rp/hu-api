@@ -1237,6 +1237,15 @@ it('archives the third refusal and serializes a staff reopening against the last
   expect(
     (await api(ownerRequests, teacherToken, 'POST', nextRequest)).status,
   ).toBe(201);
+  const staffInbox = await api('/api/v2/notifications?limit=50', actorToken);
+  expect(staffInbox.status).toBe(200);
+  const staffAlerts = (await staffInbox.json()).items.filter(
+    (item) => item.characterId === sheet.id && item.audience === 'staff_reopen',
+  );
+  expect(staffAlerts).toEqual([
+    expect.objectContaining({ kind: 'character_reopening_requested' }),
+  ]);
+  const [reopeningAlert] = staffAlerts;
   const decline = {
     requestId: nextRequest.requestId,
     expectedRevision: sheet.revision,
@@ -1262,6 +1271,15 @@ it('archives the third refusal and serializes a staff reopening against the last
   ).toEqual(['accepted', 'declined']);
   sql(`delete from private.staff_capabilities where staff_actor_id = '${actor.playerId}'
     and capability = 'characters.reopen';`);
+  expect(
+    (
+      await api(
+        `/api/v2/notifications/${reopeningAlert.id}/read`,
+        actorToken,
+        'PATCH',
+      )
+    ).status,
+  ).toBe(404);
   expect((await api(staffArchives, actorToken)).status).toBe(403);
   const events = await (
     await api('/api/v1/notifications?limit=50', teacherToken)

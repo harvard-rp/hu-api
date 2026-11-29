@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(18);
+select plan(23);
 \ir fixtures/role-sync.psql
 
 select ok(not has_schema_privilege('authenticated','role_sync','USAGE'), 'schema stays private');
@@ -14,9 +14,9 @@ grant hu_role_sync_consumer to postgres with inherit false, set true;
 grant usage on schema extensions to hu_role_sync_consumer;
 set local role hu_role_sync_consumer;
 select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000001')),
-  array['house:adams','house:cabot','rp:citizen','rp:staff_member','rp:student','rp:teacher'], 'union of Houses and RP kinds excludes drafts and archives');
-select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000002')), array[]::text[],
-  'player with no eligible character remains visible for removals');
+  array['access:pass_rp','house:adams','house:cabot','rp:citizen','rp:staff_member','rp:student','rp:teacher'], 'union of Houses and RP kinds excludes drafts and archives');
+select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000002')), array['access:no_sheet'],
+  'player with no eligible character receives Sans Fiche');
 select is((select discord_id from role_sync.player_page(null,1)), '990100000000000001','first page returns only the first identity');
 select is((select discord_id from role_sync.player_page('a010b000-0000-4000-8000-000000000001',1)), '990100000000000002',
   'cursor advances without duplicate recipients');
@@ -26,7 +26,46 @@ reset role;
 update private.characters set use_status='suspended' where right(id::text,2) in ('10','12','14') and id::text like 'a010b000%';
 set local role hu_role_sync_consumer;
 select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000001')),
-  array['house:cabot','rp:staff_member','rp:student'], 'suspension removes only roles without another eligible source');
+  array['access:pass_rp','house:cabot','rp:staff_member','rp:student'], 'suspension removes only roles without another eligible source');
+reset role;
+
+-- Reduce to the draft, the suspended approvals and the archived refusal in the fixture.
+update private.characters set use_status='suspended'
+  where player_id='a010b000-0000-4000-8000-000000000001' and validation_status='approved';
+set local role hu_role_sync_consumer;
+select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000001')),
+  array['access:no_sheet'], 'suspending the last eligible character replaces Pass RP with Sans Fiche');
+reset role;
+
+insert into private.character_reviews(character_id,player_id,reviewer_id,decision)
+  values ('a010b000-0000-4000-8000-000000000017','a010b000-0000-4000-8000-000000000001',
+    'a010b000-0000-4000-8000-000000000002','approved');
+update private.characters c set validation_status=r.decision,current_review_id=r.id
+  from private.character_reviews r where c.id=r.character_id and c.id='a010b000-0000-4000-8000-000000000017';
+set local role hu_role_sync_consumer;
+select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000001')),
+  array['access:pass_rp','rp:citizen'], 'first eligible approval grants Pass RP');
+select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000001')),
+  array['access:pass_rp','rp:citizen'], 'repeated projection is unchanged');
+reset role;
+
+with refusal as (
+  insert into private.character_reviews(character_id,player_id,reviewer_id,decision)
+    values ('a010b000-0000-4000-8000-000000000017','a010b000-0000-4000-8000-000000000001',
+      'a010b000-0000-4000-8000-000000000002','rejected') returning id
+)
+update private.characters set validation_status='rejected',current_review_id=(select id from refusal),refusal_count=1
+  where id='a010b000-0000-4000-8000-000000000017';
+set local role hu_role_sync_consumer;
+select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000001')),
+  array['access:no_sheet'], 'an unarchived refusal is ineligible');
+reset role;
+
+update private.characters set archived_at=now(),refusal_count=3
+  where id='a010b000-0000-4000-8000-000000000017';
+set local role hu_role_sync_consumer;
+select is((select role_keys from role_sync.desired_roles('a010b000-0000-4000-8000-000000000001')),
+  array['access:no_sheet'], 'archiving a refusal keeps it ineligible');
 reset role;
 
 set local role hu_role_sync_consumer;

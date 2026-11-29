@@ -173,6 +173,16 @@ async function main([action, ...extra]) {
         `Local Supabase types failed. ${describeTypesFailure(result)}`,
       );
     }
+    if (
+      action === 'test' &&
+      /(?:Test Summary Report|Result:\s*FAIL|No plan found in TAP output)/i.test(
+        result.stdout + result.stderr,
+      )
+    ) {
+      throw new Error(
+        'Local PostgreSQL tests failed in pgTAP. Run the pinned Supabase CLI test db command against the local stack to see the TAP diagnostics.',
+      );
+    }
     throw new Error(
       `Local Supabase ${action} failed. Check Docker and the local stack.`,
     );
